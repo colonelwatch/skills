@@ -6,66 +6,132 @@ compatibility: Requires `git` and `gh` (with the `gh stack` extension for stacke
 
 # Guidelines for authoring pull requests
 
-These guidelines are a reflection of their own process for authoring PR descriptions, applied on top of existing guidelines. If these guidelines conflict with the existing ones, confirm the next steps with the user.
+These guidelines reflect the user's own process for authoring PR descriptions and apply on top of existing guidelines. If they conflict with the existing ones, confirm the next steps with the user.
 
 They cover titles and descriptions only. Opening PRs, rebasing and linking the stack, and changing commits are out of scope: if one of them is needed, stop and report it.
 
 Run scripts relative to this skill's directory. All scripts in `scripts` are expected to be executable; execute them directly, without an interpreter (e.g. no `bash`).
 
+Some steps use memory or session transcripts. Use them if available; otherwise ask the user.
+
+Workflow: choose the template, check the stack, gather, write the title, write the description, settle the checklist, count, present.
+
 ## Choosing the template
 
-Source the template, and any title format that comes with it, in this order: one the user pasted or named; one in memory, if memory is available; a `.github/pull_request_template.md` (or `.github/PULL_REQUEST_TEMPLATE/`) in the repository. If none is found, ask the user for one rather than inventing sections.
+Source the template, and any title format that comes with it, in this order:
+
+1. one the user pasted or named;
+2. one in memory, if memory is available;
+3. a `.github/pull_request_template.md` (or `.github/PULL_REQUEST_TEMPLATE/`) in the repository;
+4. otherwise, ask the user. Do not invent sections.
 
 Keep the template's headings, their order and its checklist verbatim. In a stack, read a checkbox about rebasing onto the main branch as the bottom PR being rebased onto it and each other PR onto the branch below.
 
 ## Bailing if upstream is not ready
 
-A PR description summarizes a diff against its base, so a description written against the wrong base, or against branches that will still change, is wrong on arrival. Before writing, run `scripts/check_stack.sh REMOTE BASE BRANCH...`, with the branches listed from the bottom of the stack to the top (`gh stack view` lists them; a lone PR is a stack of one). Run it from inside the repository, e.g. `scripts/check_stack.sh origin main feat/1-lint feat/2-tests`.
+A description written against the wrong base, or against branches that will still change, is wrong. Before writing, run `scripts/check_stack.sh REMOTE BASE BRANCH...` from inside the repository, with the branches from the bottom of the stack to the top (`gh stack view` lists them; a lone PR is a stack of one), e.g. `scripts/check_stack.sh origin main feat/1-lint feat/2-tests`.
 
-It prints one line per branch above the base and exits non-zero unless all of these hold, which is what "ready" means here:
+It prints one line per branch and exits non-zero unless:
 
-- the working tree is clean, so the local branches are what gets described;
-- each branch, and the base, exists on the remote and matches its local copy (so a stale local base fails on purpose: the descriptions are written from local branches);
-- each branch is based on the tip of the branch below it (its merge base with that branch is that branch's tip), so its diff holds only its own commits;
+- the working tree is clean;
+- each branch, and the base, exists on the remote and matches its local copy (a stale local base fails on purpose);
+- each branch is based on the tip of the branch below it;
 - each branch has at least one commit over the branch below it; and
-- each branch's open PR, if it has one, has the branch below it as its base.
+- each branch's open PR, if any, has the branch below it as its base.
 
-If it fails, do not write anything. Report its output and what would fix it, and stop.
+If it fails, write nothing. Report its output and what would fix it, and stop.
 
 ## Gathering the material
 
-For each PR, read `git log --reverse BASE..BRANCH` (full messages) and `git diff BASE...BRANCH`, where `BASE` is the branch below. Describe only that PR's own commits; content from lower PRs belongs to their descriptions.
+For each PR, read `git log --reverse BASE..BRANCH` (full messages) and `git diff BASE...BRANCH`, where `BASE` is the branch below. Describe only that PR's own commits.
 
-The commit messages are the source of motivation and context that the diff lacks; `commit-author` is where session transcripts get mined into them. If a change's motivation is in neither the diff nor the commit messages, ask the user rather than guessing.
+Commit messages are the source of motivation the diff lacks. If a change's motivation is in neither, ask the user rather than guessing.
 
 ## Writing the title
 
-Follow the template's title format. Otherwise use a Conventional Commits type and an imperative, lower-case summary of what the PR achieves for the reviewer, not a list of its commits.
+1. Use the template's title format.
+2. Otherwise, follow the repository's recent PR titles (`gh pr list --state all --limit 20 --json title`): ticket prefix, type prefix, capitalization.
+3. If the repository has none to follow, ask.
 
-When the type is a judgment call (e.g. `refactor` vs `feat` for a change with a small new behavior), present the options to the user with a recommendation instead of choosing silently.
+The summary is imperative, names the changed behavior rather than files, and says what the PR achieves, not a list of commits. Two changes joined by a comma is fine (`PROJ-12: Retry uploads on 503, drop the legacy client`).
+
+When two type prefixes both fit (e.g. `refactor` vs `feat`), give the options with a recommendation instead of choosing silently.
 
 ## Writing the description
 
-- **Summaries are lossy on purpose.** Do not restate what the diff already shows: no function or field names, sort orders or implementation steps unless the reviewer needs them to follow the change. The brief description is one or two sentences; each bullet under what changed is one behavior, not one edit.
-- **After the summary, surface what appears only in the commit messages**: motivation and context a reviewer cannot recover from the code. Leave out findings about approaches the code does not take, such as a cross-check against a model it does not use; they belong in the commit history.
-- **Describe the current behavior as of the base branch**, which in a stack includes what lower PRs removed or changed; skim `git log --oneline` of the lower branches for this.
-- **Use the code's own terms.** If commit messages were reworded away from a term (e.g. "lasso" to "L1 penalty"), keep the newer one.
-- **Give the reason that makes a choice correct**, not just the choice. For example, "adds `noqa: TRY004`: these checks validate data read from files, not a caller's argument, so a failure is a `ValueError`", not "adds `noqa: TRY004` because the docstrings document `ValueError`".
-- **State contrasts explicitly.** When a sentence only makes sense against an alternative, name the alternative ("unlike the cluster-robust score test, McNemar's test ...").
-- **Cut what is not relevant to this PR**, e.g. a result from an approach the stack later dropped.
-- **Write for the audience's background.** Spell out abbreviations ("one-standard-error", not "one-SE"). Explain a concept rooted in another field in a sentence (e.g. that a "rotation" is a change of basis). Say whether a limitation comes from the mathematics or from the program.
-- **Breaking changes** are changes users of the code or its outputs must act on. A behavior change nobody must act on goes under another section, not under breaking changes.
-- **Technical debt** includes gaps the PR makes visible, e.g. a feature (such as JSON output) that this PR adds to one command but not to the others.
-- **Empty sections:** under a heading that is a question, write "No."; under any other heading, write "N/A".
-- **Syntax:** Markdown, using backticks for code symbols, paths and command names, and `<https://...>` for verbatim links. Do not hard-wrap lines: GitHub renders each newline in a PR description as a line break.
+The reader is a teammate who has the diff, the commits and the ticket. Write only what none of those say.
+
+### Section by section
+
+Every section except the brief description and what changed is a stub by default. Fill one only when you can name what the reader would otherwise miss. In practice most PRs end up with two or more stubs. Under a heading that is a question, the stub is "No."; under any other, "N/A". A stub can carry a short reason: "N/A (nothing consumes this yet)".
+
+The rules below name one common template's headings. Map them onto the template's own headings, and treat any other heading as a stub by default too.
+
+- **Brief description.** One or two sentences, each at most 25 words. Start with a verb, no subject: "Adds a retry with backoff to the upload client." Never open with "This PR".
+- **Current behavior.** The problem or gap on the base branch, in one to three sentences. This is where the why goes: "The uploader gives up on the first 503, so the nightly sync fails about once a week." For new code, "N/A" or one sentence saying it doesn't exist. Do not recap lower PRs in the stack or what the project does.
+- **What changed.** Prose, at most 120 words. Say the decision and its reason in the same sentence ("... because ..."). Longer only for a design PR, and then the length is reasoning, not inventory.
+- **Breaking changes.** Only changes someone must act on, in prose, one sentence per consequence: who is affected and what they do. Group renames into one sentence ("Several `report` options were renamed; see `--help`."). A behavior change nobody must act on goes elsewhere.
+- **Technical debt.** A real limitation or deferral, one to three sentences each: "Retries are not jittered yet, so clients that fail together retry together." Include gaps the PR makes visible (a feature added to one command but not its siblings).
+- **Other information.** Operational notes only: a setup or deploy step, dependent PRs, a review order.
+
+### Delegate instead of restating
+
+- If a commit body already explains something, write "See the commit description." or quote it as a block quote after "Copied from the commit description:".
+- Point at another section ("See 'Current behavior'.") instead of repeating it.
+- Link a ticket, doc or upstream issue instead of summarizing it.
+
+### Bullets
+
+Prose by default. Use bullets only for parallel, independent items (two to five fixes, PR numbers, a review order), each at most 20 words. Never bullet breaking changes. If a bullet needs two sentences, it is a paragraph.
+
+### Leave out
+
+The diff, the commits or the ticket already say these.
+
+- File, function or field inventories, line counts, sort orders and implementation steps.
+- Test narration, version bumps, formatting changes, approaches tried and dropped.
+- Process notes about the stack or the session ("kept self-contained in case ...").
+- Glosses or definitions of terms and abbreviations the team already uses.
+- Results beyond the one number that is the evidence for a claim ("false positives fell from 12 to 2 per day").
+
+### Banned constructions
+
+- Opening any section with "This PR".
+- A closing recap.
+- Em dashes. Use a comma, parentheses or a new sentence.
+- A hedge that names nothing ("may help with performance"). A hedge names the unknown: "Whether this holds for files over 2 GB is untested."
+
+### Allowed
+
+- First person for a decision or an unknown: "I kept the old endpoint rather than migrating its callers here." "I couldn't find out why the cache was disabled."
+- Italics on one load-bearing word: "The fix _also_ applies to archived uploads."
+- A parenthetical aside that qualifies a claim.
+
+### Other rules
+
+- **Use the code's own terms.** If commits were reworded away from a term, keep the newer one.
+- **Give the reason that makes a choice correct**, not just the choice. Write "uses `ValueError` because the input comes from a file, not a caller", not "uses `ValueError` because the docstring says so".
+- **Syntax:** Markdown, backticks for code symbols, paths and commands, `<https://...>` for bare links. Do not hard-wrap. GitHub renders each newline in a PR body as a line break.
 
 ## The checklist
 
-Leave every box unticked unless you have evidence for it, such as the project's checks passing on each branch or a transcript showing they were run. Tick a box only after telling the user what the evidence is. If the evidence is partial, say what is missing and let the user decide. Never tick a box only because the template expects it to be ticked.
+Tick a box only on evidence:
+
+1. The project's checks passing on each branch (`gh pr checks N`, or the CI status of each branch).
+2. If session transcripts are available, a search of them for the step (tests run, docs edited).
+3. Otherwise, or if the search is inconclusive, ask the user.
+
+If a box's scope is unclear (e.g. whether "documentation" includes an external wiki), ask. If a box only partly holds, leave it unticked or tick it with a nested one-line note under it saying what is missing; ask the user which of the two. Tell the user the evidence for every tick. Never tick a box because the template expects it.
 
 ## Revising and presenting
 
-1. Immediately before presenting, do a revise pass for to-the-point language and for didactic clarity for a technical reader. Keep in mind that the reader has the diff, the commit messages and the linked issue, but not the session transcript.
-2. Present every title and description to the user in the session before anything is posted, as a draft or otherwise.
-3. Post only when the user asks. Use `gh pr edit N --title ... --body-file FILE`; `--body-file` avoids shell quoting of the body. Mark PRs ready, or add reviewers, only when asked.
-4. After posting, compare the live body (`gh pr view N --json body`) against the file to check that nothing was lost.
+1. Count before presenting. For each body, check:
+   - each filled section other than Brief and What changed: name what the reader would miss without it, or stub it;
+   - Brief: at most two sentences of at most 25 words each;
+   - What changed: at most 120 words, or a stated reason it is a design PR;
+   - bullet lines: each at most 20 words, none under breaking changes;
+   - every sentence against the banned constructions.
+   Cut until it passes. Revising means cutting, not explaining more.
+2. Present every title and body verbatim, exactly as it will be posted, each body in its own fenced block. Never a summary or excerpt in its place. Put questions for the user after the drafts, not inside them.
+3. Post only when the user asks. Use `gh pr edit N --title ... --body-file FILE`; `--body-file` avoids shell quoting. Mark PRs ready, or add reviewers, only when asked.
+4. After posting, compare the live body (`gh pr view N --json body`) against the file.
