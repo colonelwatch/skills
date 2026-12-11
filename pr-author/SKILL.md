@@ -14,7 +14,7 @@ Run scripts relative to this skill's directory. All scripts in `scripts` are exp
 
 Some steps use memory or session transcripts. Use them if available; otherwise ask the user.
 
-Workflow: choose the template, check the stack, gather, write the title, write the description, settle the checklist, count, present.
+Workflow: choose the template, check the stack, find the facts, close the facts, write the title, write the description, settle the checklist, count, present.
 
 ## Choosing the template
 
@@ -41,11 +41,37 @@ It prints one line per branch and exits non-zero unless:
 
 If it fails, write nothing. Report its output and what would fix it, and stop.
 
-## Gathering the material
+## Finding the facts
 
-For each PR, read `git log --reverse BASE..BRANCH` (full messages) and `git diff BASE...BRANCH`, where `BASE` is the branch below. Describe only that PR's own commits.
+Drafting starts only from a closed fact ledger. Build it before writing any title or description.
 
-Commit messages are the source of motivation the diff lacks. If a change's motivation is in neither, ask the user rather than guessing.
+### Isolation
+
+Build the ledger outside this context, so the drafts are not steered by what was read along the way. Use a Workflow if one is available; otherwise one orchestrator subagent; otherwise a separate non-interactive agent session (e.g. `claude -p "..."`, given as guidance only). Pass only the remote, base, branches and transcript location. Decide from this context which is available; reading a CLI's help text is fine, a test run is not. If none is, confirm the next steps with the user.
+
+### Dossiers
+
+For each commit, write a dossier from `git show` and the base code alone, without reading its message: what changed, and what the base did before. A claim about old behavior cites the base code.
+
+### Cross-examination
+
+Hold each dossier and its commit message against the session transcripts, and record every mismatch:
+
+- a decision in the transcripts that did not land, or was reversed after the commit;
+- a change in the diff that no session decided;
+- a claim in the message that the code or transcripts contradict or do not support;
+- a verification claim, checked against the run itself: the command, the tree it ran on, and its outcome;
+- motivation stated only in the transcripts.
+
+Read the user's words, decisions and reasons, not only tool output. When sessions disagree, the latest decision wins. Read the sessions. A keyword that finds nothing proves nothing unless the text is guaranteed to contain it.
+
+Every entry cites its source (`commit:path:line`, `transcript:line`).
+
+### Closing
+
+Present the ledger, with open questions and mismatches first. It is closed when the user has resolved each one and confirms the ledger. A finding against a commit itself (a wrong or stale message) is reported, not fixed: changing commits is out of scope.
+
+Drafting cites only the ledger. A fact missing from it sends you back here, not to a guess.
 
 ## Writing the title
 
@@ -55,7 +81,7 @@ Commit messages are the source of motivation the diff lacks. If a change's motiv
 
 The summary is imperative, names the changed behavior rather than files, and says what the PR achieves, not a list of commits. Two changes joined by a comma is fine (`PROJ-12: Retry uploads on 503, drop the legacy client`).
 
-When two type prefixes both fit (e.g. `refactor` vs `feat`), give the options with a recommendation instead of choosing silently.
+When two type prefixes both fit (e.g. `refactor` vs `feat`), give the options with a recommendation instead of choosing silently. A type the branch prefix declares is the user's decision.
 
 ## Writing the description
 
@@ -118,8 +144,8 @@ The diff, the commits or the ticket already say these.
 Tick a box only on evidence:
 
 1. The project's checks passing on each branch (`gh pr checks N`, or the CI status of each branch).
-2. If session transcripts are available, a search of them for the step (tests run, docs edited).
-3. Otherwise, or if the search is inconclusive, ask the user.
+2. Verification entries in the fact ledger (tests run, docs edited).
+3. Otherwise, or if the ledger leaves it open, ask the user.
 
 If a box's scope is unclear (e.g. whether "documentation" includes an external wiki), ask. If a box only partly holds, leave it unticked or tick it with a nested one-line note under it saying what is missing; ask the user which of the two. Tell the user the evidence for every tick. Never tick a box because the template expects it.
 
